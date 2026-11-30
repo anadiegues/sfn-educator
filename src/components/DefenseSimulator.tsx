@@ -1,0 +1,343 @@
+import { useState } from 'react';
+import {
+  Activity,
+  ArrowUpRight,
+  BarChart3,
+  Coins,
+  MessageSquareQuote,
+  ShieldCheck,
+  Sparkles,
+} from 'lucide-react';
+import { PERSONA_ORDER, PERSONAS } from '../../shared/sfnData.ts';
+import type { EvaluateResponse, PersonaId } from '../../shared/types.ts';
+
+const PERSONA_ICONS: Record<PersonaId, typeof Coins> = {
+  treasury: Coins,
+  ciso: ShieldCheck,
+  fintech: ArrowUpRight,
+  payments: Activity,
+};
+
+export function DefenseSimulator() {
+  const [currentPersona, setCurrentPersona] = useState<PersonaId>('treasury');
+  const [defenseText, setDefenseText] = useState<string>('');
+  const [isEvaluating, setIsEvaluating] = useState<boolean>(false);
+  const [evaluation, setEvaluation] = useState<EvaluateResponse | null>(null);
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
+
+  const persona = PERSONAS[currentPersona];
+  const wordCount = defenseText.trim().split(/\s+/).filter(Boolean).length;
+
+  const handleSelectPersona = (id: PersonaId) => {
+    setCurrentPersona(id);
+    setEvaluation(null);
+    setErrorMsg(null);
+  };
+
+  const handleInsertSample = () => {
+    setDefenseText(persona.sample);
+    setErrorMsg(null);
+  };
+
+  const handleEvaluate = async () => {
+    if (!defenseText.trim()) {
+      setErrorMsg('Please draft a response or click "Insert Strong Draft" before evaluating.');
+      return;
+    }
+
+    setIsEvaluating(true);
+    setErrorMsg(null);
+
+    try {
+      const res = await fetch('/api/evaluate', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          personaId: currentPersona,
+          defenseText,
+        }),
+      });
+
+      if (!res.ok) {
+        const body = (await res.json().catch(() => ({}))) as { error?: string };
+        throw new Error(body.error || `Evaluation request failed (${res.status})`);
+      }
+
+      const data = (await res.json()) as EvaluateResponse;
+      setEvaluation(data);
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : 'Unable to reach evaluation service.');
+    } finally {
+      setIsEvaluating(false);
+    }
+  };
+
+  return (
+    <section id="route-page-2" className="flex flex-col gap-gutter-lg">
+      {/* Page 2 Header */}
+      <div className="flex flex-wrap items-center justify-between gap-gutter-md">
+        <div>
+          <h1 className="font-headline text-headline-lg text-light-on-surface">
+            FSI Client Defense &amp; Consulting Simulator
+          </h1>
+          <p className="font-body text-body-md text-light-on-surface-variant">
+            Select an executive stakeholder, defend your architecture against regulatory
+            constraints, and review your live scorecard.
+          </p>
+        </div>
+        <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-light-tertiary-container text-light-on-tertiary-container">
+          <span className="w-2 h-2 rounded-full bg-emerald-signal" aria-hidden="true" />
+          <span className="font-label text-label-md">
+            {evaluation?.mode === 'gemini' ? 'Gemini AI Evaluator' : 'Live Simulation Engine'}
+          </span>
+        </span>
+      </div>
+
+      {/* Persona Selector */}
+      <div
+        className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-gutter-md"
+        role="radiogroup"
+        aria-label="Executive client personas"
+      >
+        {PERSONA_ORDER.map((id) => {
+          const item = PERSONAS[id];
+          const Icon = PERSONA_ICONS[id];
+          const active = currentPersona === id;
+          return (
+            <button
+              key={id}
+              type="button"
+              role="radio"
+              aria-checked={active}
+              onClick={() => handleSelectPersona(id)}
+              className={`text-left bg-light-surface-container-lowest rounded-md p-gutter-md shadow-sm transition-colors duration-state-change ${
+                active
+                  ? 'border-2 border-royal-blue'
+                  : 'border border-light-outline-variant hover:border-royal-blue'
+              }`}
+            >
+              <div className="flex items-center justify-between mb-gutter-xs">
+                <span className="px-2 py-0.5 rounded bg-light-secondary-container text-light-on-secondary-container font-mono text-mono-sm">
+                  {item.badge}
+                </span>
+                <Icon
+                  className={`w-4 h-4 ${active ? 'text-royal-blue' : 'text-light-outline'}`}
+                  aria-hidden="true"
+                />
+              </div>
+              <div className="font-title text-title-md text-light-on-surface">{item.title}</div>
+              <p className="font-body text-body-sm text-light-on-surface-variant mt-1">
+                {item.shortDesc}
+              </p>
+            </button>
+          );
+        })}
+      </div>
+
+      {/* Simulator Battleground Grid */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-gutter-lg items-start">
+        {/* Left 7 Columns */}
+        <div className="lg:col-span-7 flex flex-col gap-gutter-lg">
+          {/* Challenge Console */}
+          <article className="bg-light-surface-container-lowest border border-light-outline-variant rounded-md p-gutter-lg shadow-sm flex flex-col gap-gutter-md">
+            <header className="flex flex-wrap items-center justify-between gap-gutter-sm pb-gutter-sm border-b border-light-outline-variant">
+              <div className="flex items-center gap-gutter-sm">
+                <span className="w-2.5 h-2.5 rounded-full bg-amber-signal" aria-hidden="true" />
+                <h2 className="font-headline text-title-lg text-light-on-surface">
+                  {persona.title}
+                </h2>
+              </div>
+              <span className="px-2.5 py-0.5 rounded-full bg-light-secondary-container text-light-on-secondary-container font-mono text-mono-sm">
+                {persona.regBadge}
+              </span>
+            </header>
+
+            <blockquote className="font-body text-body-lg text-light-on-surface bg-light-surface-container-low p-gutter-md rounded border border-light-outline-variant text-pretty">
+              {persona.question}
+            </blockquote>
+
+            <div className="flex flex-wrap items-center gap-gutter-sm">
+              <span className="font-label text-label-sm text-light-outline">KEY CONSTRAINTS:</span>
+              <div className="flex flex-wrap gap-gutter-xs">
+                {persona.constraints.map((c) => (
+                  <span
+                    key={c}
+                    className="px-2 py-0.5 rounded bg-light-surface-container-low border border-light-outline-variant font-label text-label-sm text-light-on-surface-variant"
+                  >
+                    {c}
+                  </span>
+                ))}
+              </div>
+            </div>
+          </article>
+
+          {/* Consultant Response Terminal */}
+          <article className="bg-light-surface-container-lowest border border-light-outline-variant rounded-md p-gutter-lg shadow-sm flex flex-col gap-gutter-md">
+            <div className="flex flex-wrap items-center justify-between gap-gutter-sm">
+              <div>
+                <h3 className="font-headline text-title-md text-light-on-surface">
+                  Consultant Response Terminal
+                </h3>
+                <p className="font-body text-body-sm text-light-on-surface-variant">
+                  Combine SFN regulatory mechanics with specific Google Cloud architecture controls.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={handleInsertSample}
+                className="px-2.5 py-1 rounded bg-light-surface-container-low hover:bg-light-surface-container border border-light-outline-variant font-label text-label-sm text-royal-blue transition-colors duration-state-change"
+              >
+                Insert Strong Draft
+              </button>
+            </div>
+
+            <textarea
+              id="sim-textarea"
+              rows={6}
+              value={defenseText}
+              onChange={(e) => setDefenseText(e.target.value)}
+              placeholder="Draft your executive defense here (e.g., reference Cloud Spanner strong consistency, Assured Workloads, BACEN Res. 4.893 exit strategy, SPI Conta PI liquidity buffers...)"
+              className="w-full rounded border border-light-outline-variant bg-light-surface p-gutter-md font-body text-body-md text-light-on-surface focus:border-royal-blue focus:ring-2 focus:ring-royal-blue/20 focus:outline-none"
+            />
+
+            {errorMsg && (
+              <div
+                role="alert"
+                className="p-gutter-sm rounded bg-light-error-container text-light-on-error-container font-body text-body-sm"
+              >
+                {errorMsg}
+              </div>
+            )}
+
+            <div className="flex flex-wrap items-center justify-between gap-gutter-sm">
+              <span className="font-mono text-mono-sm text-light-outline tabular-nums">
+                {wordCount} words
+              </span>
+              <button
+                type="button"
+                disabled={isEvaluating}
+                onClick={() => void handleEvaluate()}
+                className="inline-flex items-center justify-center gap-gutter-sm px-gutter-lg py-2.5 rounded bg-light-primary-container text-light-on-primary hover:bg-light-primary disabled:opacity-60 shadow-sm transition-colors duration-state-change"
+              >
+                <Sparkles className="w-4 h-4" aria-hidden="true" />
+                <span className="font-label text-label-lg">
+                  {isEvaluating ? 'Evaluating...' : 'Evaluate Defense'}
+                </span>
+              </button>
+            </div>
+          </article>
+        </div>
+
+        {/* Right 5 Columns: Evaluation Dashboard */}
+        <aside className="lg:col-span-5 bg-light-surface-container-lowest border border-light-outline-variant rounded-md p-gutter-lg shadow-sm flex flex-col gap-gutter-md">
+          <header className="flex items-center justify-between pb-gutter-sm border-b border-light-outline-variant">
+            <div className="flex items-center gap-gutter-sm">
+              <BarChart3 className="w-5 h-5 text-royal-blue" aria-hidden="true" />
+              <h2 className="font-headline text-title-lg text-light-on-surface">
+                Evaluation Scorecard
+              </h2>
+            </div>
+            <span
+              data-testid="eval-overall-badge"
+              className={`px-2.5 py-0.5 rounded-full font-mono text-mono-sm tabular-nums ${
+                !evaluation
+                  ? 'bg-light-surface-container-low text-light-on-surface-variant'
+                  : evaluation.overallScore >= 75
+                    ? 'bg-light-tertiary-container text-light-on-tertiary-container'
+                    : 'bg-warning-container text-on-warning-container'
+              }`}
+            >
+              {evaluation ? `Overall: ${evaluation.overallScore}%` : 'Awaiting Defense'}
+            </span>
+          </header>
+
+          {/* 3 Metric Bars */}
+          <div className="flex flex-col gap-gutter-md">
+            <MetricBar
+              label="FSI Domain Accuracy"
+              value={evaluation?.fsiScore}
+              barClass="bg-royal-blue"
+            />
+            <MetricBar
+              label="Regulatory Compliance Score"
+              value={evaluation?.regScore}
+              barClass="bg-emerald-signal"
+            />
+            <MetricBar
+              label="GCP Architecture Mapping"
+              value={evaluation?.gcpScore}
+              barClass="bg-indigo-regulator"
+            />
+          </div>
+
+          {/* Coach's Debrief */}
+          <div className="mt-gutter-xs pt-gutter-md border-t border-light-outline-variant flex flex-col gap-gutter-sm">
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-1.5">
+                <MessageSquareQuote className="w-4 h-4 text-royal-blue" aria-hidden="true" />
+                <h3 className="font-headline text-title-md text-light-on-surface">
+                  Coach&apos;s Debrief
+                </h3>
+              </div>
+              {evaluation && (
+                <span className="font-mono text-mono-sm text-light-outline uppercase">
+                  {evaluation.mode === 'gemini' ? 'Gemini AI' : 'Rubric'}
+                </span>
+              )}
+            </div>
+            <ul className="flex flex-col gap-gutter-sm font-body text-body-md text-light-on-surface-variant">
+              {!evaluation ? (
+                <li className="p-gutter-sm rounded bg-light-surface-container-low border border-light-outline-variant">
+                  Draft your client response and click{' '}
+                  <strong className="text-light-on-surface">Evaluate Defense</strong> to receive
+                  targeted feedback on regulatory nuance and Google Cloud product alignment.
+                </li>
+              ) : (
+                evaluation.debrief.map((item) => {
+                  const toneCls =
+                    item.tone === 'positive'
+                      ? 'bg-light-tertiary-container text-light-on-tertiary-container'
+                      : item.tone === 'warning'
+                        ? 'bg-warning-container text-on-warning-container'
+                        : 'bg-light-surface-container-low border border-light-outline-variant text-light-on-surface-variant';
+                  return (
+                    <li key={`${item.category}-${item.heading}`} className={`p-gutter-sm rounded ${toneCls}`}>
+                      <strong>{item.heading}:</strong> {item.detail}
+                    </li>
+                  );
+                })
+              )}
+            </ul>
+          </div>
+        </aside>
+      </div>
+    </section>
+  );
+}
+
+function MetricBar({
+  label,
+  value,
+  barClass,
+}: {
+  label: string;
+  value?: number;
+  barClass: string;
+}) {
+  return (
+    <div className="flex flex-col gap-1.5">
+      <div className="flex items-center justify-between">
+        <span className="font-label text-label-md text-light-on-surface">{label}</span>
+        <span className="font-mono text-mono-md text-light-on-surface tabular-nums">
+          {typeof value === 'number' ? `${value}%` : '--%'}
+        </span>
+      </div>
+      <div className="w-full h-2.5 rounded-full bg-light-surface-container-low overflow-hidden">
+        <div
+          className={`h-full rounded-full transition-all duration-surface-enter ${barClass}`}
+          style={{ width: `${typeof value === 'number' ? value : 0}%` }}
+        />
+      </div>
+    </div>
+  );
+}

@@ -1,0 +1,12 @@
+node_modules
+dist
+dist-server
+.git
+.env
+.env.*
+*.zip
+drive-download-*
+code.html
+.DS_Store
+coverage
+tests
