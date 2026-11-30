@@ -25,7 +25,7 @@ RUN npm install --omit=dev --no-audit --no-fund && npm cache clean --force
 COPY --from=builder /app/dist ./dist
 COPY --from=builder /app/dist-server ./dist-server
 
-RUN chown -R node:node /app
+RUN mkdir -p /app/data && chown -R node:node /app
 USER node
 
 EXPOSE 8080

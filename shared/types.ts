@@ -88,10 +88,11 @@ export interface DebriefItem {
 }
 
 export interface TraceSpan {
+  spanId: string;
   name: string;
-  kind: 'memory' | 'tool' | 'llm' | 'guardrail';
+  kind: 'memory' | 'tool' | 'llm' | 'guardrail' | 'agent' | 'hitl';
   durationMs: number;
-  status: 'ok' | 'fallback' | 'error';
+  status: 'ok' | 'fallback' | 'blocked' | 'error';
   attributes?: Record<string, string | number | boolean>;
 }
 
@@ -101,11 +102,36 @@ export interface TokenUsage {
   totalTokens: number;
 }
 
+export interface RoutingDecision {
+  tier: 'fast' | 'balanced' | 'deep';
+  selectedModel: string;
+  guardrailModel: string;
+  specialistModel: string;
+  rationale: string;
+}
+
+export interface PendingHitlAction {
+  confirmationId: string;
+  sessionId: string;
+  actionType: 'log_compliance_finding' | 'export_executive_briefing' | 'trigger_selic_repo_simulation';
+  title: string;
+  description: string;
+  riskLevel: 'medium' | 'high';
+  requiresHumanApproval: true;
+  status: 'pending' | 'approved' | 'rejected';
+  payload: Record<string, unknown>;
+  createdAt: string;
+  resolvedAt?: string;
+  reviewerNote?: string;
+}
+
 export interface ExecutionTrace {
   traceId: string;
   model: string;
   totalDurationMs: number;
   toolsInvoked: string[];
+  agentsInvoked: string[];
+  routing: RoutingDecision;
   tokenUsage?: TokenUsage;
   spans: TraceSpan[];
 }
@@ -121,6 +147,7 @@ export interface EvaluateResponse {
   mode: 'gemini' | 'deterministic';
   debrief: DebriefItem[];
   followUpQuestion: string;
+  pendingAction?: PendingHitlAction;
   trace: ExecutionTrace;
 }
 
@@ -131,4 +158,13 @@ export interface SessionTurn {
   defenseSummary: string;
   overallScore: number;
   followUpQuestion: string;
+}
+
+export interface LongTermMemoryEntry {
+  sessionId: string;
+  personaId: PersonaId;
+  strengths: string[];
+  gaps: string[];
+  avgScore: number;
+  updatedAt: string;
 }

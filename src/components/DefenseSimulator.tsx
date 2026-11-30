@@ -3,15 +3,18 @@ import {
   Activity,
   ArrowUpRight,
   BarChart3,
+  Check,
   Coins,
   Cpu,
   MessageSquareQuote,
   RotateCcw,
+  ShieldAlert,
   ShieldCheck,
   Sparkles,
+  X,
 } from 'lucide-react';
 import { PERSONA_ORDER, PERSONAS } from '../../shared/sfnData.ts';
-import type { EvaluateResponse, PersonaId } from '../../shared/types.ts';
+import type { EvaluateResponse, PendingHitlAction, PersonaId } from '../../shared/types.ts';
 
 const PERSONA_ICONS: Record<PersonaId, typeof Coins> = {
   treasury: Coins,
@@ -26,6 +29,8 @@ export function DefenseSimulator() {
   const [sessionId, setSessionId] = useState<string | undefined>(undefined);
   const [isEvaluating, setIsEvaluating] = useState<boolean>(false);
   const [evaluation, setEvaluation] = useState<EvaluateResponse | null>(null);
+  const [hitlAction, setHitlAction] = useState<PendingHitlAction | null>(null);
+  const [isConfirmingHitl, setIsConfirmingHitl] = useState<boolean>(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
   const persona = PERSONAS[currentPersona];
@@ -34,6 +39,7 @@ export function DefenseSimulator() {
   const handleSelectPersona = (id: PersonaId) => {
     setCurrentPersona(id);
     setEvaluation(null);
+    setHitlAction(null);
     setErrorMsg(null);
   };
 
@@ -43,6 +49,7 @@ export function DefenseSimulator() {
     }
     setSessionId(undefined);
     setEvaluation(null);
+    setHitlAction(null);
     setDefenseText('');
     setErrorMsg(null);
   };
@@ -73,17 +80,39 @@ export function DefenseSimulator() {
       });
 
       if (!res.ok) {
-        const body = (await res.json().catch(() => ({}))) as { error?: string };
-        throw new Error(body.error || `Evaluation request failed (${res.status})`);
+        const body = (await res.json().catch(() => ({}))) as { error?: string; reason?: string };
+        throw new Error(body.reason || body.error || `Evaluation request failed (${res.status})`);
       }
 
       const data = (await res.json()) as EvaluateResponse;
       setSessionId(data.sessionId);
       setEvaluation(data);
+      setHitlAction(data.pendingAction ?? null);
     } catch (err) {
       setErrorMsg(err instanceof Error ? err.message : 'Unable to reach evaluation service.');
     } finally {
       setIsEvaluating(false);
+    }
+  };
+
+  const handleConfirmHitl = async (approved: boolean) => {
+    if (!hitlAction) return;
+    setIsConfirmingHitl(true);
+    try {
+      const res = await fetch(
+        `/api/actions/${encodeURIComponent(hitlAction.confirmationId)}/confirm`,
+        {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ approved }),
+        },
+      );
+      if (res.ok) {
+        const updated = (await res.json()) as PendingHitlAction;
+        setHitlAction(updated);
+      }
+    } finally {
+      setIsConfirmingHitl(false);
     }
   };
 
@@ -97,7 +126,7 @@ export function DefenseSimulator() {
           </h1>
           <p className="font-body text-body-md text-light-on-surface-variant">
             Select an executive stakeholder, defend your architecture across multi-turn follow-ups,
-            and inspect the live agent scorecard &amp; tool trace.
+            and inspect the multi-agent scorecard, HITL approval gate &amp; OpenTelemetry trace.
           </p>
         </div>
         <div className="flex items-center gap-gutter-sm">
@@ -114,7 +143,7 @@ export function DefenseSimulator() {
           <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-light-tertiary-container text-light-on-tertiary-container">
             <span className="w-2 h-2 rounded-full bg-emerald-signal" aria-hidden="true" />
             <span className="font-label text-label-md">
-              {evaluation?.mode === 'gemini' ? 'Gemini ReAct Agent' : 'Live Simulation Engine'}
+              {evaluation?.mode === 'gemini' ? 'Multi-Agent Gemini' : 'Multi-Agent Simulator'}
             </span>
           </span>
         </div>
@@ -333,7 +362,7 @@ export function DefenseSimulator() {
               </div>
               {evaluation && (
                 <span className="font-mono text-mono-sm text-light-outline uppercase">
-                  {evaluation.mode === 'gemini' ? 'Gemini ReAct' : 'Rubric'}
+                  {evaluation.mode === 'gemini' ? 'Supervisor AI' : 'Multi-Agent'}
                 </span>
               )}
             </div>
@@ -365,7 +394,65 @@ export function DefenseSimulator() {
             </ul>
           </div>
 
-          {/* Agent Execution Trace (Observability) */}
+          {/* Human-in-the-Loop Confirmation Hook */}
+          {hitlAction && (
+            <div
+              data-testid="hitl-confirmation-panel"
+              className="pt-gutter-md border-t border-light-outline-variant flex flex-col gap-gutter-xs"
+            >
+              <div className="flex items-center justify-between">
+                <div className="flex items-center gap-1.5">
+                  <ShieldAlert className="w-4 h-4 text-amber-signal" aria-hidden="true" />
+                  <span className="font-label text-label-md text-light-on-surface">
+                    Human-in-the-Loop Gate
+                  </span>
+                </div>
+                <span
+                  className={`px-2 py-0.5 rounded-full font-mono text-mono-sm uppercase ${
+                    hitlAction.status === 'approved'
+                      ? 'bg-light-tertiary-container text-light-on-tertiary-container'
+                      : hitlAction.status === 'rejected'
+                        ? 'bg-light-error-container text-light-on-error-container'
+                        : 'bg-warning-container text-on-warning-container'
+                  }`}
+                >
+                  {hitlAction.status}
+                </span>
+              </div>
+              <div className="p-gutter-sm rounded bg-light-surface border border-light-outline-variant flex flex-col gap-2">
+                <div className="font-title text-body-md font-semibold text-light-on-surface">
+                  {hitlAction.title}
+                </div>
+                <p className="font-body text-body-sm text-light-on-surface-variant">
+                  {hitlAction.description}
+                </p>
+                {hitlAction.status === 'pending' && (
+                  <div className="flex items-center gap-2 pt-1">
+                    <button
+                      type="button"
+                      disabled={isConfirmingHitl}
+                      onClick={() => void handleConfirmHitl(true)}
+                      className="inline-flex items-center gap-1 px-3 py-1.5 rounded bg-light-tertiary text-light-on-tertiary font-label text-label-sm hover:opacity-90 disabled:opacity-50"
+                    >
+                      <Check className="w-3.5 h-3.5" aria-hidden="true" />
+                      Approve Action
+                    </button>
+                    <button
+                      type="button"
+                      disabled={isConfirmingHitl}
+                      onClick={() => void handleConfirmHitl(false)}
+                      className="inline-flex items-center gap-1 px-3 py-1.5 rounded bg-light-surface-container-low border border-light-outline-variant text-light-on-surface font-label text-label-sm hover:bg-light-error-container disabled:opacity-50"
+                    >
+                      <X className="w-3.5 h-3.5" aria-hidden="true" />
+                      Reject
+                    </button>
+                  </div>
+                )}
+              </div>
+            </div>
+          )}
+
+          {/* OpenTelemetry Agent Execution Trace */}
           {evaluation?.trace && (
             <div
               data-testid="agent-trace-panel"
@@ -375,7 +462,7 @@ export function DefenseSimulator() {
                 <div className="flex items-center gap-1.5">
                   <Cpu className="w-4 h-4 text-indigo-regulator" aria-hidden="true" />
                   <span className="font-label text-label-md text-light-on-surface">
-                    Agent Execution Trace
+                    OpenTelemetry Agent Trace
                   </span>
                 </div>
                 <span className="font-mono text-mono-sm text-light-outline tabular-nums">
@@ -383,6 +470,17 @@ export function DefenseSimulator() {
                 </span>
               </div>
               <div className="flex flex-wrap gap-1.5">
+                <span className="px-2 py-0.5 rounded bg-light-tertiary-container text-light-on-tertiary-container font-mono text-mono-sm">
+                  route:{evaluation.trace.routing.tier}
+                </span>
+                {evaluation.trace.agentsInvoked.map((agent) => (
+                  <span
+                    key={agent}
+                    className="px-2 py-0.5 rounded bg-light-surface-container-low border border-light-outline-variant font-mono text-mono-sm text-light-on-surface"
+                  >
+                    {agent}
+                  </span>
+                ))}
                 {evaluation.trace.toolsInvoked.map((tool) => (
                   <span
                     key={tool}
@@ -398,7 +496,7 @@ export function DefenseSimulator() {
                 )}
               </div>
               <div className="font-mono text-mono-sm text-light-outline truncate">
-                session:{evaluation.sessionId.slice(0, 8)} · trace:
+                session:{evaluation.sessionId.slice(0, 8)} · otel:
                 {evaluation.trace.traceId.slice(0, 8)} · {evaluation.trace.spans.length} spans
               </div>
             </div>

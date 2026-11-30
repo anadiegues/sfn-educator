@@ -22,3 +22,5 @@ code.html
 # Logs & coverage
 *.log
 coverage/
+data/*.db
+data/*.db-*

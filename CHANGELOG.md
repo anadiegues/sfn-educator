@@ -3,6 +3,15 @@
 All notable changes to **SFN Educator** are documented in this file.
 Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [1.2.0] - 2026-11-30
+
+### Added
+- **Persistent Database & Async Background Memory (`server/agent/memory.ts`):** Durable SQLite (`node:sqlite`) + optional Google Cloud Firestore (`@google-cloud/firestore`) session & long-term memory persistence with non-blocking background consolidation (`enqueueAsyncMemoryUpdate`).
+- **Multi-Agent Architecture & Strategic Model Routing (`server/agent/router.ts`, `server/agent/specialists.ts`, `server/agent/orchestrator.ts`):** Supervisor orchestrating parallel specialist sub-agents (`RegulatoryComplianceAgent` + `GcpArchitectAgent`) with dynamic 3-tier Gemini routing (`fast` / `balanced` / `deep`).
+- **Two-Layer Guardrails (`server/agent/guardrails.ts`):** Structural prompt-injection/PII policy + Semantic LLM Guardrail Judge + explicit `@google/genai` `HarmCategory` safety settings (returns HTTP 422 on blocked inputs).
+- **Human-in-the-Loop Confirmation Hooks (`server/agent/hitl.ts`):** Explicit `POST /api/actions/:confirmationId/confirm` approval endpoint and UI Approve/Reject confirmation gate.
+- **Dedicated Logging & OpenTelemetry (`server/lib/logger.ts`, `server/agent/telemetry.ts`):** Replaced custom JSON logger with `pino`, instrumented real `@opentelemetry/api` + `@opentelemetry/sdk-trace-base` spans, and added explicit `INTENT_BEFORE_ACTION` logging before every action.
+
 ## [1.1.0] - 2026-11-30
 
 ### Added
