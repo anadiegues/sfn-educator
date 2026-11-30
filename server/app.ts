@@ -2,12 +2,16 @@ import express, { type Express, type Request, type Response } from 'express';
 import fs from 'node:fs';
 import path from 'node:path';
 import { z } from 'zod';
+import { sessionMemory } from './agent/memory.js';
+import { getTelemetryStats } from './agent/telemetry.js';
+import { AGENT_TOOL_DECLARATIONS } from './agent/tools.js';
 import { evaluateDefense, isGeminiConfigured } from './lib/evaluator.js';
 import { log } from './lib/logger.js';
 
 const EvaluateBodySchema = z.object({
   personaId: z.enum(['treasury', 'ciso', 'fintech', 'payments']),
   defenseText: z.string().trim().min(1, 'Defense text is required').max(8000),
+  sessionId: z.string().trim().min(1).max(128).optional(),
 });
 
 export function createApp(): Express {
@@ -38,8 +42,39 @@ export function createApp(): Express {
       status: 'ok',
       service: 'sfn-educator',
       evaluatorMode: isGeminiConfigured() ? 'gemini' : 'deterministic',
+      registeredTools: AGENT_TOOL_DECLARATIONS.map((t) => t.name),
+      activeSessions: sessionMemory.getActiveSessionCount(),
       timestamp: new Date().toISOString(),
     });
+  });
+
+  app.get('/api/telemetry', (_req: Request, res: Response) => {
+    res.json({
+      service: 'sfn-educator',
+      activeSessions: sessionMemory.getActiveSessionCount(),
+      registeredTools: AGENT_TOOL_DECLARATIONS.map((t) => t.name),
+      ...getTelemetryStats(),
+    });
+  });
+
+  app.get('/api/sessions/:sessionId', (req: Request, res: Response) => {
+    const sessionId = String(req.params.sessionId);
+    const session = sessionMemory.get(sessionId);
+    if (!session) {
+      res.status(404).json({ error: 'Session not found' });
+      return;
+    }
+    res.json({
+      sessionId: session.sessionId,
+      turnCount: session.turns.length,
+      turns: session.turns,
+    });
+  });
+
+  app.delete('/api/sessions/:sessionId', (req: Request, res: Response) => {
+    const sessionId = String(req.params.sessionId);
+    const deleted = sessionMemory.clear(sessionId);
+    res.json({ sessionId, cleared: deleted });
   });
 
   app.post('/api/evaluate', async (req: Request, res: Response) => {
@@ -56,7 +91,11 @@ export function createApp(): Express {
     }
 
     try {
-      const result = await evaluateDefense(parsed.data.personaId, parsed.data.defenseText);
+      const result = await evaluateDefense(
+        parsed.data.personaId,
+        parsed.data.defenseText,
+        parsed.data.sessionId,
+      );
       res.json(result);
     } catch (err) {
       log('ERROR', 'Unhandled error in /api/evaluate', {

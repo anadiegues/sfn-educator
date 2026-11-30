@@ -3,6 +3,15 @@
 All notable changes to **SFN Educator** are documented in this file.
 Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [1.1.0] - 2026-11-30
+
+### Added
+- **Explicit Agent Tools (`server/agent/tools.ts`):** `@google/genai` `FunctionDeclaration` schemas and Zod-validated tools (`retrieve_sfn_regulation`, `calculate_liquidity_buffer`, `evaluate_pitch_rubric`).
+- **Multi-Turn Session Memory (`server/agent/memory.ts`):** Sliding-window `SessionMemoryStore` (`sessionId`, prior turns injected into LLM context, `GET/DELETE /api/sessions/:sessionId`).
+- **ReAct Multi-Step Orchestrator (`server/agent/orchestrator.ts`):** Tool-calling reasoning loop with executive follow-up objections and deterministic multi-step fallback.
+- **Observability & Tracing (`server/agent/telemetry.ts`):** `AgentTracer` recording `traceId`, per-span latency, tool invocations, token usage, `/api/telemetry` endpoint, and UI Trace Inspector.
+- **CI/CD Pipelines:** `cloudbuild.yaml`, `.github/workflows/ci-deploy.yml`, `deploy.sh`, and formal L200 Problem & Solution Statements in `README.md`.
+
 ## [1.0.1] - 2026-11-30
 
 ### Fixed

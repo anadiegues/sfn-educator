@@ -77,6 +77,7 @@ export interface PersonaData {
 export interface EvaluateRequest {
   personaId: PersonaId;
   defenseText: string;
+  sessionId?: string;
 }
 
 export interface DebriefItem {
@@ -86,11 +87,48 @@ export interface DebriefItem {
   detail: string;
 }
 
+export interface TraceSpan {
+  name: string;
+  kind: 'memory' | 'tool' | 'llm' | 'guardrail';
+  durationMs: number;
+  status: 'ok' | 'fallback' | 'error';
+  attributes?: Record<string, string | number | boolean>;
+}
+
+export interface TokenUsage {
+  promptTokens: number;
+  candidatesTokens: number;
+  totalTokens: number;
+}
+
+export interface ExecutionTrace {
+  traceId: string;
+  model: string;
+  totalDurationMs: number;
+  toolsInvoked: string[];
+  tokenUsage?: TokenUsage;
+  spans: TraceSpan[];
+}
+
 export interface EvaluateResponse {
+  sessionId: string;
+  turnNumber: number;
+  historyLength: number;
   fsiScore: number;
   regScore: number;
   gcpScore: number;
   overallScore: number;
   mode: 'gemini' | 'deterministic';
   debrief: DebriefItem[];
+  followUpQuestion: string;
+  trace: ExecutionTrace;
+}
+
+export interface SessionTurn {
+  turnNumber: number;
+  timestamp: string;
+  personaId: PersonaId;
+  defenseSummary: string;
+  overallScore: number;
+  followUpQuestion: string;
 }

@@ -59,17 +59,49 @@ api:
       request_body:
         personaId: "treasury | ciso | fintech | payments"
         defenseText: "string (min 1, max 8000)"
+        sessionId: "optional string (multi-turn session memory)"
       response_200:
+        sessionId: "uuid"
+        turnNumber: "integer (>=1)"
+        historyLength: "integer (>=1)"
         fsiScore: "integer (0..100)"
         regScore: "integer (0..100)"
         gcpScore: "integer (0..100)"
         overallScore: "integer (0..100)"
         mode: "gemini | deterministic"
+        followUpQuestion: "string"
         debrief:
           - category: "fsi | reg | gcp"
             tone: "positive | warning | neutral"
             heading: "string"
             detail: "string"
+        trace:
+          traceId: "uuid"
+          model: "string"
+          totalDurationMs: "integer"
+          toolsInvoked: "string[]"
+          tokenUsage: "optional { promptTokens, candidatesTokens, totalTokens }"
+          spans: "TraceSpan[]"
+    - method: GET
+      path: /api/sessions/:sessionId
+      response_200:
+        sessionId: "string"
+        turnCount: "integer"
+        turns: "SessionTurn[]"
+    - method: DELETE
+      path: /api/sessions/:sessionId
+      response_200:
+        sessionId: "string"
+        cleared: "boolean"
+    - method: GET
+      path: /api/telemetry
+      response_200:
+        service: "sfn-educator"
+        activeSessions: "integer"
+        registeredTools: "string[]"
+        totalEvaluations: "integer"
+        totalToolCalls: "integer"
+        avgDurationMs: "integer"
       response_400:
         error: "string"
         details: "array"

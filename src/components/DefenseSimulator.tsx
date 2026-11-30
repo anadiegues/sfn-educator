@@ -4,7 +4,9 @@ import {
   ArrowUpRight,
   BarChart3,
   Coins,
+  Cpu,
   MessageSquareQuote,
+  RotateCcw,
   ShieldCheck,
   Sparkles,
 } from 'lucide-react';
@@ -21,6 +23,7 @@ const PERSONA_ICONS: Record<PersonaId, typeof Coins> = {
 export function DefenseSimulator() {
   const [currentPersona, setCurrentPersona] = useState<PersonaId>('treasury');
   const [defenseText, setDefenseText] = useState<string>('');
+  const [sessionId, setSessionId] = useState<string | undefined>(undefined);
   const [isEvaluating, setIsEvaluating] = useState<boolean>(false);
   const [evaluation, setEvaluation] = useState<EvaluateResponse | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
@@ -31,6 +34,16 @@ export function DefenseSimulator() {
   const handleSelectPersona = (id: PersonaId) => {
     setCurrentPersona(id);
     setEvaluation(null);
+    setErrorMsg(null);
+  };
+
+  const handleResetSession = () => {
+    if (sessionId) {
+      void fetch(`/api/sessions/${encodeURIComponent(sessionId)}`, { method: 'DELETE' });
+    }
+    setSessionId(undefined);
+    setEvaluation(null);
+    setDefenseText('');
     setErrorMsg(null);
   };
 
@@ -55,6 +68,7 @@ export function DefenseSimulator() {
         body: JSON.stringify({
           personaId: currentPersona,
           defenseText,
+          sessionId,
         }),
       });
 
@@ -64,6 +78,7 @@ export function DefenseSimulator() {
       }
 
       const data = (await res.json()) as EvaluateResponse;
+      setSessionId(data.sessionId);
       setEvaluation(data);
     } catch (err) {
       setErrorMsg(err instanceof Error ? err.message : 'Unable to reach evaluation service.');
@@ -81,16 +96,28 @@ export function DefenseSimulator() {
             FSI Client Defense &amp; Consulting Simulator
           </h1>
           <p className="font-body text-body-md text-light-on-surface-variant">
-            Select an executive stakeholder, defend your architecture against regulatory
-            constraints, and review your live scorecard.
+            Select an executive stakeholder, defend your architecture across multi-turn follow-ups,
+            and inspect the live agent scorecard &amp; tool trace.
           </p>
         </div>
-        <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-light-tertiary-container text-light-on-tertiary-container">
-          <span className="w-2 h-2 rounded-full bg-emerald-signal" aria-hidden="true" />
-          <span className="font-label text-label-md">
-            {evaluation?.mode === 'gemini' ? 'Gemini AI Evaluator' : 'Live Simulation Engine'}
+        <div className="flex items-center gap-gutter-sm">
+          {sessionId && (
+            <button
+              type="button"
+              onClick={handleResetSession}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-light-surface-container-low border border-light-outline-variant hover:border-royal-blue font-label text-label-sm text-light-on-surface transition-colors duration-state-change"
+            >
+              <RotateCcw className="w-3.5 h-3.5" aria-hidden="true" />
+              New Session
+            </button>
+          )}
+          <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-light-tertiary-container text-light-on-tertiary-container">
+            <span className="w-2 h-2 rounded-full bg-emerald-signal" aria-hidden="true" />
+            <span className="font-label text-label-md">
+              {evaluation?.mode === 'gemini' ? 'Gemini ReAct Agent' : 'Live Simulation Engine'}
+            </span>
           </span>
-        </span>
+        </div>
       </div>
 
       {/* Persona Selector */}
@@ -147,14 +174,35 @@ export function DefenseSimulator() {
                   {persona.title}
                 </h2>
               </div>
-              <span className="px-2.5 py-0.5 rounded-full bg-light-secondary-container text-light-on-secondary-container font-mono text-mono-sm">
-                {persona.regBadge}
-              </span>
+              <div className="flex items-center gap-gutter-xs">
+                {evaluation && (
+                  <span className="px-2 py-0.5 rounded-full bg-light-surface-container-low border border-light-outline-variant font-mono text-mono-sm text-light-on-surface-variant">
+                    Turn {evaluation.turnNumber}
+                  </span>
+                )}
+                <span className="px-2.5 py-0.5 rounded-full bg-light-secondary-container text-light-on-secondary-container font-mono text-mono-sm">
+                  {persona.regBadge}
+                </span>
+              </div>
             </header>
 
             <blockquote className="font-body text-body-lg text-light-on-surface bg-light-surface-container-low p-gutter-md rounded border border-light-outline-variant text-pretty">
               {persona.question}
             </blockquote>
+
+            {evaluation?.followUpQuestion && (
+              <div
+                data-testid="executive-followup"
+                className="rounded-md bg-light-secondary-container/60 border border-indigo-regulator/30 p-gutter-md flex flex-col gap-1"
+              >
+                <span className="font-label text-label-sm text-light-on-secondary-container uppercase">
+                  Executive Follow-Up (Turn {evaluation.turnNumber + 1} Challenge)
+                </span>
+                <p className="font-body text-body-md text-light-on-surface text-pretty">
+                  “{evaluation.followUpQuestion}”
+                </p>
+              </div>
+            )}
 
             <div className="flex flex-wrap items-center gap-gutter-sm">
               <span className="font-label text-label-sm text-light-outline">KEY CONSTRAINTS:</span>
@@ -221,7 +269,11 @@ export function DefenseSimulator() {
               >
                 <Sparkles className="w-4 h-4" aria-hidden="true" />
                 <span className="font-label text-label-lg">
-                  {isEvaluating ? 'Evaluating...' : 'Evaluate Defense'}
+                  {isEvaluating
+                    ? 'Evaluating...'
+                    : evaluation
+                      ? 'Submit Follow-Up Defense'
+                      : 'Evaluate Defense'}
                 </span>
               </button>
             </div>
@@ -281,7 +333,7 @@ export function DefenseSimulator() {
               </div>
               {evaluation && (
                 <span className="font-mono text-mono-sm text-light-outline uppercase">
-                  {evaluation.mode === 'gemini' ? 'Gemini AI' : 'Rubric'}
+                  {evaluation.mode === 'gemini' ? 'Gemini ReAct' : 'Rubric'}
                 </span>
               )}
             </div>
@@ -301,7 +353,10 @@ export function DefenseSimulator() {
                         ? 'bg-warning-container text-on-warning-container'
                         : 'bg-light-surface-container-low border border-light-outline-variant text-light-on-surface-variant';
                   return (
-                    <li key={`${item.category}-${item.heading}`} className={`p-gutter-sm rounded ${toneCls}`}>
+                    <li
+                      key={`${item.category}-${item.heading}`}
+                      className={`p-gutter-sm rounded ${toneCls}`}
+                    >
                       <strong>{item.heading}:</strong> {item.detail}
                     </li>
                   );
@@ -309,6 +364,45 @@ export function DefenseSimulator() {
               )}
             </ul>
           </div>
+
+          {/* Agent Execution Trace (Observability) */}
+          {evaluation?.trace && (
+            <div
+              data-testid="agent-trace-panel"
+              className="pt-gutter-md border-t border-light-outline-variant flex flex-col gap-gutter-xs"
+            >
+              <div className="flex items-center justify-between">
+                <div className="flex items-center gap-1.5">
+                  <Cpu className="w-4 h-4 text-indigo-regulator" aria-hidden="true" />
+                  <span className="font-label text-label-md text-light-on-surface">
+                    Agent Execution Trace
+                  </span>
+                </div>
+                <span className="font-mono text-mono-sm text-light-outline tabular-nums">
+                  {evaluation.trace.totalDurationMs}ms
+                </span>
+              </div>
+              <div className="flex flex-wrap gap-1.5">
+                {evaluation.trace.toolsInvoked.map((tool) => (
+                  <span
+                    key={tool}
+                    className="px-2 py-0.5 rounded bg-light-secondary-container text-light-on-secondary-container font-mono text-mono-sm"
+                  >
+                    tool:{tool}
+                  </span>
+                ))}
+                {evaluation.trace.tokenUsage && (
+                  <span className="px-2 py-0.5 rounded bg-light-surface-container-low border border-light-outline-variant font-mono text-mono-sm text-light-on-surface-variant tabular-nums">
+                    tokens:{evaluation.trace.tokenUsage.totalTokens}
+                  </span>
+                )}
+              </div>
+              <div className="font-mono text-mono-sm text-light-outline truncate">
+                session:{evaluation.sessionId.slice(0, 8)} · trace:
+                {evaluation.trace.traceId.slice(0, 8)} · {evaluation.trace.spans.length} spans
+              </div>
+            </div>
+          )}
         </aside>
       </div>
     </section>

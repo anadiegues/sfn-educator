@@ -1,34 +1,76 @@
 # SFN Educator — GCC FSI Industry Academy & Client Defense Simulator
 
-An interactive learning and client-simulation platform for Financial Services Industry (FSI) consulting teams operating in Brazil's National Financial System (*Sistema Financeiro Nacional — SFN*), built following **Spec-Driven Production-Grade Development (SDD)** best practices.
+[![CI & Container Verification](https://github.com/anadiegues/sfn-educator/actions/workflows/ci-deploy.yml/badge.svg)](https://github.com/anadiegues/sfn-educator/actions/workflows/ci-deploy.yml)
 
-## Features
+**Live Demo (Cloud Run `us-east1`):** https://sfn-educator-113239597721.us-east1.run.app/
 
-- **Page 1 — SFN Knowledge & Architecture Engine**
-  - Three architectural pillars: **Multibanking Architecture** (S1–S5, Res. 4.553), **Capital Markets** (B3, SELIC vs. Cetip, CVM Res. 175, DVP), and **Payments & Open Finance** (SPB, RSFN, SPI/DICT, Pix vs. Zelle).
-  - Concept Reader with Bank vs. Fintech Dichotomy callouts and interactive Audio Briefing playback (Web Speech API synthesis + animated equalizer).
-  - Interactive 5-node SVG Clearing & Architecture Flow diagrams with step-by-step animation and telemetry.
-  - 3D Flip Flashcards covering regulatory triggers and consulting gotchas.
-  - Scenario-based Quick Knowledge Checks with instant compliance rationale.
-- **Page 2 — FSI Client Defense & Consulting Simulator**
-  - Four executive stakeholder personas: **S1 Bank Treasury Director**, **Tier-1 Bank CISO**, **Fintech CTO**, and **Head of Payments**.
-  - Backend `/api/evaluate` powered by **Gemini (`@google/genai` on Vertex AI / Agent Platform)** with automatic graceful fallback to deterministic rubric scoring when GCP credentials are absent.
-  - **Context Hygiene middleware** that redacts PII (emails, CPF/CNPJ, API keys) before LLM calls or Cloud Logging.
+## Problem Statement
 
-## Project Structure (Spec-Driven)
+> "Consultants and engineers supporting Brazilian Financial Services (SFN) face steep learning curves on complex regulatory frameworks (BACEN, CMN, CVM) and clearing architectures (SPB, RSFN, SPI/Pix). Traditional training relies on static, disconnected documentation with zero practical consulting simulation."
+
+## Solution Statement
+
+> "I developed the SFN Educator & Simulation Engine, an enterprise agentic platform built with Google Cloud (`@google/genai` on Vertex AI / Agent Platform) and Gemini. It combines a structured SFN curriculum with interactive clearing flow visualizers and an autonomous multi-turn Client Defense Simulator that dynamically evaluates consultants' architectural pitches against real-world regulatory constraints using explicit FSI tools, session memory, and structured Cloud Logging traces."
+
+---
+
+## Architecture Overview
+
+```mermaid
+flowchart LR
+  UI["React 19 Web UI\n(Knowledge Engine + Defense Simulator)"] -->|POST /api/evaluate\nsessionId + defenseText| API["Express 5 API\n(Zod Validation)"]
+  API --> Guard["Context Hygiene\n(PII/Secret Redaction)"]
+  Guard --> Orch["ReAct Agent Orchestrator\n(server/agent/orchestrator.ts)"]
+  Orch <--> Mem["Sliding-Window Session Memory\n(server/agent/memory.ts)"]
+  Orch <--> Gemini["Gemini (gemini-4-hydrogen)\n@google/genai Function Calling"]
+  Orch --> Tools["Explicit FSI Tools\n• retrieve_sfn_regulation\n• calculate_liquidity_buffer\n• evaluate_pitch_rubric"]
+  Orch --> Trace["AgentTracer Telemetry\n(Cloud Logging Structured JSON)"]
+```
+
+---
+
+## Alignment with the 5 Production Agent Criteria
+
+| Criterion | Implementation in This Repository |
+| --- | --- |
+| **1. Tool & Interface Design** | Explicit `@google/genai` `FunctionDeclaration` schemas & Zod-validated tools in `server/agent/tools.ts` (`retrieve_sfn_regulation`, `calculate_liquidity_buffer`, `evaluate_pitch_rubric`) paired with a React 19 + Tailwind CSS web UI. |
+| **2. Context & Memory** | Sliding-window multi-turn `SessionMemoryStore` in `server/agent/memory.ts` (`sessionId`, prior turns injected into LLM context, executive follow-up objections, `GET/DELETE /api/sessions/:sessionId`). |
+| **3. Orchestration & Logic** | Multi-step ReAct tool-calling loop in `server/agent/orchestrator.ts` (Context Hygiene guardrail → Memory hydration → Gemini function-calling loop up to 4 steps → validated JSON synthesis + automatic deterministic tool-pipeline fallback). |
+| **4. Observability & Tracing** | `AgentTracer` in `server/agent/telemetry.ts` and `server/lib/logger.ts` emit Cloud Logging structured JSON with `traceId`, per-span latency, tool invocations, token usage (`promptTokens`, `candidatesTokens`, `totalTokens`), surfaced via `/api/telemetry` and the UI Trace Panel. |
+| **5. Infrastructure & CI/CD** | Multi-stage non-root `Dockerfile` (`node:22-slim`), `cloudbuild.yaml`, `.github/workflows/ci-deploy.yml`, `deploy.sh`, and Spec-Driven docs (`specs/sfn-educator.spec.md`, `AGENTS.md`, `.agent/skills/`). |
+
+---
+
+## Project Structure
 
 ```text
 sfn-educator/
-├── specs/sfn-educator.spec.md      # Hybrid Markdown + YAML + Gherkin specification
-├── AGENTS.md                       # Shared multi-tool agent instructions
-├── .gemini/GEMINI.md               # Project-specific Gemini/Antigravity DNA
-├── .agent/skills/                  # Workspace engineering skills (docs-maintenance, code-review)
-├── shared/                         # Shared SFN domain types, pillars, and simulator personas
-├── src/                            # React 19 + TypeScript + Tailwind CSS frontend
-├── server/                         # Express 5 API, Gemini evaluator, PII sanitizer, structured logger
-├── tests/                          # Vitest unit, API integration, and evaluator benchmark tests
-└── Dockerfile                      # Multi-stage non-root Cloud Run container
+├── .github/workflows/ci-deploy.yml  # GitHub Actions CI (typecheck, tests, build, Docker)
+├── cloudbuild.yaml                  # Cloud Build CI/CD pipeline -> Cloud Run (us-east1)
+├── deploy.sh                        # One-command Cloud Run deployment script
+├── Dockerfile                       # Multi-stage non-root Node 22 container
+├── specs/sfn-educator.spec.md       # Hybrid Markdown + YAML + Gherkin specification
+├── AGENTS.md                        # Engineering constitution for AI agents
+├── .gemini/GEMINI.md                # Google-specific project DNA
+├── .agent/skills/                   # Workspace skills (docs-maintenance, code-review)
+├── shared/                          # Shared SFN domain types, 3 pillars, 4 personas
+├── src/                             # React 19 + TypeScript + Tailwind CSS frontend
+├── server/
+│   ├── app.ts                       # Express 5 routes (/api/health, /api/evaluate, /api/sessions, /api/telemetry)
+│   ├── index.ts                     # Cloud Run entry point (0.0.0.0:$PORT)
+│   ├── agent/
+│   │   ├── orchestrator.ts          # Multi-step ReAct tool-calling loop + fallback
+│   │   ├── tools.ts                 # Explicit @google/genai FunctionDeclarations + Zod tools
+│   │   ├── memory.ts                # Sliding-window multi-turn session memory store
+│   │   └── telemetry.ts             # AgentTracer (traceId, spans, latency, token usage)
+│   └── lib/
+│       ├── sanitize.ts              # Context Hygiene PII & secret redaction middleware
+│       ├── logger.ts                # Cloud Logging structured JSON logger
+│       └── evaluator.ts             # Orchestrator facade
+└── tests/                           # Vitest unit, tool, memory, API, UI, and eval benchmarks
 ```
+
+---
 
 ## Quick Start
 
@@ -39,7 +81,8 @@ npm run dev
 ```
 
 - Frontend: `http://localhost:5173`
-- Backend API: `http://localhost:8080/api/health`
+- Health: `http://localhost:8080/api/health`
+- Telemetry: `http://localhost:8080/api/telemetry`
 
 ## Testing & Verification
 
@@ -50,14 +93,12 @@ npm run build
 
 ## Deployment (Google Cloud Run)
 
-Target GCP project: `ge-demos`, region: `us-east1`.
+```bash
+./deploy.sh ge-demos-492017 us-east1
+```
+
+Or via Cloud Build CI/CD:
 
 ```bash
-gcloud run deploy sfn-educator \
-  --source . \
-  --project ge-demos \
-  --region us-east1 \
-  --set-env-vars GOOGLE_CLOUD_PROJECT=ge-demos,GOOGLE_CLOUD_LOCATION=global,GOOGLE_GENAI_USE_VERTEXAI=true,GEMINI_MODEL=gemini-4-hydrogen \
-  --allow-unauthenticated \
-  --quiet
+gcloud builds submit --config cloudbuild.yaml --project ge-demos-492017
 ```
