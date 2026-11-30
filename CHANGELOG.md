@@ -3,6 +3,11 @@
 All notable changes to **SFN Educator** are documented in this file.
 Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [1.0.1] - 2026-11-30
+
+### Fixed
+- Switched `Dockerfile` base image from `node:22-alpine` to `node:22-slim` and replaced `npm ci` with `npm install --no-audit --no-fund` to avoid npm 10 `Exit handler never called!` failures on Cloud Build when building with a macOS npm 11 lockfile.
+
 ## [1.0.0] - 2026-11-30
 
 ### Added
