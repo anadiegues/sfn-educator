@@ -29,17 +29,6 @@ flowchart LR
 
 ---
 
-## Alignment with the 5 Production Agent Criteria
-
-| Criterion | Implementation in This Repository |
-| --- | --- |
-| **1. Tool & Interface Design** | Explicit `@google/genai` `FunctionDeclaration` schemas & Zod-validated tools in `server/agent/tools.ts` (`retrieve_sfn_regulation`, `calculate_liquidity_buffer`, `evaluate_pitch_rubric`) paired with a React 19 + Tailwind CSS web UI. |
-| **2. Context & Memory** | Persistent SQLite (`node:sqlite`) + optional Google Cloud Firestore (`@google-cloud/firestore`) store in `server/agent/memory.ts` with sliding-window compaction and a non-blocking **async background worker** (`enqueueAsyncMemoryUpdate`) that persists turns and consolidates long-term memory outside the HTTP request path. |
-| **3. Orchestration & Logic** | **Multi-Agent Supervisor + Parallel Specialists** (`server/agent/orchestrator.ts`, `server/agent/specialists.ts`: `RegulatoryComplianceAgent` + `GcpArchitectAgent`), **Strategic Model Routing** (`server/agent/router.ts`: fast `gemini-3.5-flash-lite` / balanced `gemini-4-hydrogen` / deep `gemini-4-neon`), **Two-Layer Structural + Semantic Guardrails** (`server/agent/guardrails.ts` with `@google/genai` `safetySettings`), and explicit **Human-in-the-Loop (HITL) Confirmation Hooks** (`server/agent/hitl.ts`, `POST /api/actions/:confirmationId/confirm`, and UI Approve/Reject gate). |
-| **4. Observability & Tracing** | Dedicated **`pino`** structured JSON logging (`server/lib/logger.ts`) + real **OpenTelemetry SDK** (`@opentelemetry/api` & `@opentelemetry/sdk-trace-base` in `server/agent/telemetry.ts`) with explicit **`INTENT_BEFORE_ACTION` logging** before every tool/agent/HITL call, outcome spans, latency, token usage, and regex PII scrubbing. |
-| **5. Infrastructure & CI/CD** | Multi-stage non-root `Dockerfile` (`node:22-slim`), `cloudbuild.yaml`, `.github/workflows/ci-deploy.yml`, `deploy.sh`, and Spec-Driven docs (`specs/sfn-educator.spec.md`, `AGENTS.md`, `.agent/skills/`). |
-
----
 
 ## Project Structure
 
